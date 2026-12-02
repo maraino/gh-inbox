@@ -167,24 +167,11 @@ func (e *ruleEntry) rule() (rule, error) {
 		r.kind = kind
 	}
 
-	// The filters take the same names and values as the flags, so they're
-	// parsed by the flags.
-	fs := pflag.NewFlagSet(e.Name, pflag.ContinueOnError)
-	addFilterFlags(fs, &r.filters)
-	for name, node := range e.Filters {
-		if fs.Lookup(name) == nil {
-			return rule{}, fmt.Errorf("unknown filter %q", name)
-		}
-		values, err := filterValues(&node)
-		if err != nil {
-			return rule{}, fmt.Errorf("filter %s: %w", name, err)
-		}
-		for _, v := range values {
-			if err := fs.Set(name, v); err != nil {
-				return rule{}, fmt.Errorf("filter %s: %w", name, err)
-			}
-		}
+	filters, err := parseFilters(e.Filters)
+	if err != nil {
+		return rule{}, err
 	}
+	r.filters = filters
 	if r.filters.IsEmpty() {
 		return rule{}, errors.New("no filters: a rule must not act on every notification")
 	}
@@ -196,6 +183,29 @@ func (e *ruleEntry) rule() (rule, error) {
 		return rule{}, err
 	}
 	return r, nil
+}
+
+// parseFilters parses the filters of a rule. They take the same names and
+// values as the flags, so they're parsed by the flags.
+func parseFilters(nodes map[string]yaml.Node) (filter.Options, error) {
+	var o filter.Options
+	fs := pflag.NewFlagSet("filters", pflag.ContinueOnError)
+	addFilterFlags(fs, &o)
+	for name, node := range nodes {
+		if fs.Lookup(name) == nil {
+			return filter.Options{}, fmt.Errorf("unknown filter %q", name)
+		}
+		values, err := filterValues(&node)
+		if err != nil {
+			return filter.Options{}, fmt.Errorf("filter %s: %w", name, err)
+		}
+		for _, v := range values {
+			if err := fs.Set(name, v); err != nil {
+				return filter.Options{}, fmt.Errorf("filter %s: %w", name, err)
+			}
+		}
+	}
+	return o, nil
 }
 
 // filterValues returns the values of a filter: a scalar, or a list of them.

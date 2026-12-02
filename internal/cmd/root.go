@@ -63,6 +63,10 @@ type env struct {
 	openKeyboard func(interrupt func()) (keyboard, error)
 	// openBrowser opens a URL in the web browser.
 	openBrowser func(url string) error
+	// editFile opens a file in the editor, and waits for it to exit.
+	editFile func(path string) error
+	// editAgain asks whether to open the editor again after a mistake.
+	editAgain func() bool
 }
 
 func defaultEnv() *env {
@@ -91,6 +95,8 @@ func defaultEnv() *env {
 		// Finding the browser reads the gh configuration, so only do it
 		// when one is opened.
 		openBrowser: func(url string) error { return browser.New("", t.Out(), t.ErrOut()).Browse(url) },
+		editFile:    runEditor,
+		editAgain:   defaultEditAgain,
 	}
 }
 
@@ -114,7 +120,8 @@ func newRootCmd(e *env) *cobra.Command {
 Use "gh inbox list" to see which notifications match a set of filters, and
 "gh inbox clean" to mark them as done, mark them as read, or unsubscribe from
 them. "gh inbox triage" goes through them one at a time. "gh inbox unwatch"
-stops watching the repositories that fill the inbox.`,
+stops watching the repositories that fill the inbox. "gh inbox rules" shows
+and changes the rules that "clean --rules" applies.`,
 		Annotations: map[string]string{
 			cobra.CommandDisplayNameAnnotation: "gh inbox",
 		},
@@ -139,6 +146,7 @@ stops watching the repositories that fill the inbox.`,
 		c.PreRunE = func(cmd *cobra.Command, _ []string) error { return opts.applySettings(cmd, e) }
 		cmd.AddCommand(c)
 	}
+	cmd.AddCommand(newRulesCmd(e))
 	return cmd
 }
 

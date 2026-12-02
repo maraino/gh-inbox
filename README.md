@@ -68,6 +68,8 @@ gh inbox clean  [filters] [--action done|read|unsubscribe] [--apply] [--all] [--
 gh inbox clean  [filters] --rule name[,name] | --rules [--rules-file file] [--apply] [--list [--sort key[,key]] [--reverse]]
 gh inbox triage [filters] [--rule name[,name] | --rules] [--sort key[,key]] [--reverse]
 gh inbox unwatch [owner/name...] [--apply]
+gh inbox rules  list | path | edit [name [filters] [--unset filter] [--action a] [--name new]]
+gh inbox rules  create name [--action a] [filters] | delete name
 ```
 
 `list` shows the notifications that match the filters, most recently updated
@@ -196,7 +198,41 @@ therefore only works as the default file.
 
 A mistake anywhere in the file, in a rule or in the settings, stops every
 command, so that nothing runs with settings other than the ones you meant.
-`help` and `completion` still work.
+`help`, `completion`, `rules path` and `rules edit` without a name still work,
+so the file can be fixed.
+
+#### Managing the rules
+
+`gh inbox rules` shows and changes the rules file, checking every change
+before saving it, so a mistake can't end up in the file:
+
+```sh
+gh inbox rules list            # the rules, in order, with their filters as flags
+gh inbox rules path            # where the rules file is
+gh inbox rules edit            # open the file in your editor
+
+# Try out a rule with list, then save it
+gh inbox list --type pr --author dependabot --state merged,closed
+gh inbox rules create dependabot-done --type pr --author dependabot --state merged,closed
+
+# Change it: a filter given replaces the rule's, and others are added to it
+gh inbox rules edit dependabot-done --action read --older-than 7d
+gh inbox rules edit dependabot-done --unset older-than --name bot-prs
+
+gh inbox rules delete bot-prs  # prints the rule, to create it again if needed
+```
+
+`rules edit` without a name opens the file in the editor `gh` uses
+(`$GH_EDITOR`, `gh`'s `editor` setting, `$VISUAL` or `$EDITOR`), starting
+from an example when there's no file yet. If the edited file has a mistake,
+it isn't saved: you can open it again to fix it, or leave the file as it was
+and keep your edits in a temporary file. To change the order of the rules,
+use the editor. `create` adds a rule at the end, and `add` works too.
+
+`create`, `edit` and `delete` only rewrite the lines of the rule they change,
+so the rest of the file, comments and blank lines included, stays as it was.
+Filters are saved as they were typed. All the `rules` commands take
+`--rules-file` to work on another file.
 
 ### Examples
 
