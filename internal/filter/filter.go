@@ -52,6 +52,45 @@ func (o *Options) IsEmpty() bool {
 		len(o.Labels) == 0 && len(o.NotLabels) == 0 && len(o.people()) == 0
 }
 
+// Override returns a copy of o in which every filter set in over replaces o's.
+// --unread and --read are one filter, and so are --draft and --not-draft: one
+// of them in over replaces either in o. The other filters of o are kept.
+func (o *Options) Override(over *Options) *Options {
+	r := *o
+	replace := func(dst *[]string, src []string) {
+		if len(src) > 0 {
+			*dst = src
+		}
+	}
+	replace(&r.Repos, over.Repos)
+	replace(&r.Types, over.Types)
+	replace(&r.Reasons, over.Reasons)
+	replace(&r.States, over.States)
+	if over.Unread || over.Read {
+		r.Unread, r.Read = over.Unread, over.Read
+	}
+	if over.OlderThan != 0 {
+		r.OlderThan = over.OlderThan
+	}
+	if over.NewerThan != 0 {
+		r.NewerThan = over.NewerThan
+	}
+	if over.Draft || over.NotDraft {
+		r.Draft, r.NotDraft = over.Draft, over.NotDraft
+	}
+	replace(&r.Labels, over.Labels)
+	replace(&r.NotLabels, over.NotLabels)
+	replace(&r.Authors, over.Authors)
+	replace(&r.NotAuthors, over.NotAuthors)
+	replace(&r.AssignedTo, over.AssignedTo)
+	replace(&r.NotAssignedTo, over.NotAssignedTo)
+	replace(&r.ReviewRequested, over.ReviewRequested)
+	replace(&r.NoReviewRequested, over.NoReviewRequested)
+	replace(&r.Involves, over.Involves)
+	replace(&r.NotInvolves, over.NotInvolves)
+	return &r
+}
+
 // NeedsIdentity reports whether a filter refers to the authenticated user.
 func (o *Options) NeedsIdentity() bool {
 	return slices.ContainsFunc(o.people(), func(p string) bool { return strings.EqualFold(p, Me) })

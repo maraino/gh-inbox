@@ -63,10 +63,10 @@ notifications marked as done is kept per host.
 ## Usage
 
 ```sh
-gh inbox list   [filters | --rule name[,name] | --rules] [--sort key[,key]] [--reverse] [--limit n] [--json | --summary]
+gh inbox list   [filters] [--rule name[,name] | --rules] [--sort key[,key]] [--reverse] [--limit n] [--json | --summary]
 gh inbox clean  [filters] [--action done|read|unsubscribe] [--apply] [--all] [--list [--sort key[,key]] [--reverse]]
-gh inbox clean  --rule name[,name] | --rules [--rules-file file] [--apply] [--list [--sort key[,key]] [--reverse]]
-gh inbox triage [filters | --rule name[,name] | --rules] [--sort key[,key]] [--reverse]
+gh inbox clean  [filters] --rule name[,name] | --rules [--rules-file file] [--apply] [--list [--sort key[,key]] [--reverse]]
+gh inbox triage [filters] [--rule name[,name] | --rules] [--sort key[,key]] [--reverse]
 gh inbox unwatch [owner/name...] [--apply]
 ```
 
@@ -162,6 +162,21 @@ rules:
 those named. As with filters, nothing happens without `--apply`. `gh inbox
 list` and `gh inbox triage` take `--rule` and `--rules` too, to show or go
 through each notification the rules would act on.
+
+Filters can be given with rules: a filter the rule also has replaces the
+rule's, and any other filter is added to it. For example, with a rule
+`team-reviews` that has `reason: review_requested`:
+
+```sh
+# Only the review requests from dependabot
+gh inbox list --rule team-reviews --author dependabot
+
+# The same rule, but for threads you only watch
+gh inbox list --rule team-reviews --reason subscribed
+```
+
+A replaced filter can make a rule act on notifications it otherwise
+wouldn't, so check with `list` or a dry run before `clean --apply`.
 
 Rules apply in the order of the file, and a notification only goes to the
 first rule that matches it. A rule must have filters, and a mistake in any

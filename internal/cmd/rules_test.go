@@ -177,6 +177,24 @@ func TestCleanRulesApply(t *testing.T) {
 			wantActions: []string{"unsubscribe 1", "unsubscribe 2", "unsubscribe 4"},
 			wantStdout:  "Rule \"prs\": Unsubscribed from 3 notifications.\n",
 		},
+		{
+			name:        "a filter adds to the rules",
+			args:        []string{"--rules", "--repo", "acme/web"},
+			wantActions: []string{"unsubscribe 2"},
+			wantStdout: "Rule \"merged\": No notifications match.\n" +
+				"Rule \"stale-ci\": No notifications match.\n" +
+				"Rule \"prs\": Unsubscribed from 1 notification.\n" +
+				"Rule \"releases\": No notifications match.\n",
+		},
+		{
+			// merged has --state merged, which --state open replaces, so it
+			// takes the open pull request before prs can.
+			name:        "a filter replaces the rule's",
+			args:        []string{"--rule", "merged,prs", "--state", "open"},
+			wantActions: []string{"done 2"},
+			wantStdout: "Rule \"merged\": Marked 1 notification as done.\n" +
+				"Rule \"prs\": No notifications match.\n",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -238,7 +256,6 @@ func TestCleanRulesErrors(t *testing.T) {
 		want string
 	}{
 		{"rule and rules", []string{"--rule", "merged", "--rules"}, "can't be used together"},
-		{"with filters", []string{"--rules", "--state", "open"}, "can't be combined"},
 		{"with action", []string{"--rules", "--action", "read"}, "can't be combined"},
 		{"with all", []string{"--rules", "--all"}, "can't be combined"},
 		{"unknown rule", []string{"--rule", "merged,nope,nada,nope"}, `no rule named "nope", "nada"`},
@@ -335,6 +352,23 @@ func TestListRules(t *testing.T) {
 			wantStdout: "acme/api\t-\tci\t-\tci_activity\t2026-10-10T12:00:00Z\tCI failed\n",
 		},
 		{
+			name:       "a filter adds to the rules",
+			args:       []string{"--rules", "--repo", "acme/api"},
+			wantStdout: rows(1, 3),
+		},
+		{
+			name:       "a filter replaces the rule's",
+			args:       []string{"--rule", "merged", "--state", "open"},
+			wantStdout: rows(2),
+			wantStderr: "\nSkipped 1 notification whose pull request or issue couldn't be read:\n  acme/gone: Lost PR\n",
+		},
+		{
+			name:       "a filter on people",
+			args:       []string{"--rule", "prs", "--involves", "@me"},
+			wantStdout: rows(1, 2),
+			wantStderr: "\nSkipped 1 notification whose pull request or issue couldn't be read:\n  acme/gone: Lost PR\n",
+		},
+		{
 			// prs needs no details, but they're shown for what it matched.
 			name: "every rule, in the order of the inbox",
 			args: []string{"--rules"},
@@ -367,7 +401,8 @@ func TestListRulesErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--rule", "merged", "--state", "open"}, "can't be combined with filters"},
+		// The rule's --older-than and the --newer-than given make an empty window.
+		{[]string{"--rule", "stale-ci", "--newer-than", "1d"}, "--newer-than must be longer"},
 		{[]string{"--rule", "merged", "--rules"}, "can't be used together"},
 		{[]string{"--rule", "nope"}, `no rule named "nope"`},
 	} {

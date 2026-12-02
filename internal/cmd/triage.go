@@ -39,7 +39,8 @@ each with a key:
 
 Without filters, it goes through them all. --rule goes through the
 notifications that rules from the rules file act on, and --rules through
-those of every rule; see "gh inbox clean --help" for the rules.
+those of every rule. A filter given with them replaces the rule's, and the
+others are added to it; see "gh inbox clean --help" for the rules.
 Notifications marked as done are added to the record "gh inbox clean" keeps.
 ` + filterHelp,
 		Example: `  # Pull requests waiting for your review, or your teams'
@@ -57,7 +58,7 @@ Notifications marked as done are added to the record "gh inbox clean" keeps.
 	}
 	addFilterFlags(cmd.Flags(), &opts.filters)
 	opts.sort.add(cmd.Flags())
-	opts.rules.add(cmd.Flags(), "Go through what the rule `name` from the rules file acts on, instead of filters",
+	opts.rules.add(cmd.Flags(), "Go through what the rule `name` from the rules file acts on",
 		"Go through what every rule in the rules file acts on")
 	return cmd
 }
@@ -75,16 +76,9 @@ func runTriage(ctx context.Context, root *rootOptions, e *env, opts *triageOptio
 	if err := opts.rules.check(); err != nil {
 		return err
 	}
-	filters := []*filter.Options{&opts.filters}
-	if opts.rules.given() {
-		if !opts.filters.IsEmpty() {
-			return errors.New("rules can't be combined with filters")
-		}
-		rules, err := opts.rules.load(root.rulesFile)
-		if err != nil {
-			return err
-		}
-		filters = ruleFilters(rules)
+	filters, err := opts.rules.filters(root.rulesFile, &opts.filters)
+	if err != nil {
+		return err
 	}
 
 	c, err := root.client(e)

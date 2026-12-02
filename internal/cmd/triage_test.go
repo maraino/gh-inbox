@@ -198,9 +198,13 @@ func TestTriageRules(t *testing.T) {
 		t.Errorf("stdout doesn't show only the CI run:\n%s", got.stdout)
 	}
 
-	got = runEnv(t, c, t.TempDir(), terminal("q", &opened), "triage", "--rule", "stale-ci", "--type", "pr")
-	if got.err == nil || !strings.Contains(got.err.Error(), "can't be combined") {
-		t.Errorf("error = %v, want rules and filters refused", got.err)
+	// Filters given with the rules add to them.
+	got = runEnv(t, newFakeInbox(), t.TempDir(), terminal("q", &opened), "triage", "--rule", "prs", "--repo", "acme/web", "--rules-file", writeRules(t, testRules))
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	if !strings.Contains(got.stdout, "(1/1) acme/web #2") {
+		t.Errorf("stdout doesn't show only the open pull request:\n%s", got.stdout)
 	}
 }
 

@@ -1,6 +1,7 @@
 package filter
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -320,5 +321,41 @@ func TestOptions(t *testing.T) {
 		if !o.NeedsMyTeams() {
 			t.Errorf("NeedsMyTeams() = false for %+v", o)
 		}
+	}
+}
+
+func TestOverride(t *testing.T) {
+	rule := Options{
+		Types:     []string{"pr"},
+		Reasons:   []string{"review_requested"},
+		Unread:    true,
+		OlderThan: 7 * 24 * time.Hour,
+		Draft:     true,
+		Authors:   []string{"alice"},
+	}
+	got := rule.Override(&Options{
+		Reasons:  []string{"subscribed"},
+		Read:     true,
+		NotDraft: true,
+		Repos:    []string{"acme/*"},
+		Authors:  []string{"dependabot"},
+	})
+	want := &Options{
+		Repos:     []string{"acme/*"},
+		Types:     []string{"pr"},
+		Reasons:   []string{"subscribed"},
+		Read:      true,
+		OlderThan: 7 * 24 * time.Hour,
+		NotDraft:  true,
+		Authors:   []string{"dependabot"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Override() =\n%+v\nwant\n%+v", got, want)
+	}
+	if !rule.Unread || rule.Reasons[0] != "review_requested" {
+		t.Errorf("Override() changed the original: %+v", rule)
+	}
+	if got := rule.Override(&Options{}); !reflect.DeepEqual(got, &rule) {
+		t.Errorf("Override() with nothing = %+v, want %+v", got, rule)
 	}
 }

@@ -262,11 +262,25 @@ func (f *ruleFlags) load(file *loadedRules) ([]rule, error) {
 	return selectRules(file.rules, f.names)
 }
 
-// ruleFilters returns the filters of each rule.
-func ruleFilters(rules []rule) []*filter.Options {
+// filters returns the sets of filters a command selects with: those of the
+// rules chosen, with given overriding them, or only given without rules.
+func (f *ruleFlags) filters(file *loadedRules, given *filter.Options) ([]*filter.Options, error) {
+	if !f.given() {
+		return []*filter.Options{given}, nil
+	}
+	rules, err := f.load(file)
+	if err != nil {
+		return nil, err
+	}
+	return ruleFilters(rules, given), nil
+}
+
+// ruleFilters returns the filters of each rule, with the filters set in
+// given replacing the rule's, and the others added to them.
+func ruleFilters(rules []rule, given *filter.Options) []*filter.Options {
 	filters := make([]*filter.Options, len(rules))
 	for i := range rules {
-		filters[i] = &rules[i].filters
+		filters[i] = rules[i].filters.Override(given)
 	}
 	return filters
 }
