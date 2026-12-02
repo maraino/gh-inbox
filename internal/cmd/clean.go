@@ -45,8 +45,9 @@ can't tell done notifications apart from read ones, so gh inbox keeps a local
 record of the ones it marked as done and skips them until they have new
 activity. --no-cache ignores the record.
 
-Instead of filters and --action, --rule applies rules from a rules file, and
---rules applies every rule in it. The file is ~/.config/gh-inbox/rules.yml,
+Instead of --action, --rule applies rules from a rules file, and --rules
+applies every rule in it. A filter given with them replaces the rule's, and
+the others are added to it. The file is ~/.config/gh-inbox/rules.yml,
 or gh-inbox/rules.yml under $XDG_CONFIG_HOME, unless --rules-file is given.
 Each rule has a name, an action (done by default), and filters with the same
 names and values as the flags:
@@ -67,7 +68,7 @@ names and values as the flags:
         reason: subscribed
 
 Rules apply in the order of the file, and a notification only goes to the
-first rule it matches. A rule must have filters.
+first rule it matches, with the filters given. A rule must have filters.
 
 Next to the rules, the file can have settings, which apply to every run:
 
@@ -95,7 +96,10 @@ A mistake anywhere in the file stops every command.
   gh inbox clean --rules
 
   # Apply two of them
-  gh inbox clean --rule merged,stale-ci --apply`,
+  gh inbox clean --rule merged,stale-ci --apply
+
+  # Apply every rule, but only to one repository
+  gh inbox clean --rules --repo acme/infra --apply`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if opts.sort.given() && !opts.list {
@@ -123,7 +127,7 @@ A mistake anywhere in the file stops every command.
 	flags.BoolVar(&opts.list, "list", false, "List each notification, as \"gh inbox list\" does, instead of a summary")
 	opts.sort.add(flags)
 	flags.IntVar(&opts.concurrency, "concurrency", 4, "How many requests to make at the same time")
-	opts.rules.add(flags, "Apply the rule `name` from the rules file, instead of filters",
+	opts.rules.add(flags, "Apply the rule `name` from the rules file, instead of --action",
 		"Apply every rule in the rules file")
 	return cmd
 }
@@ -194,11 +198,12 @@ func runClean(ctx context.Context, root *rootOptions, e *env, opts *cleanOptions
 	return nil
 }
 
-// runCleanRules is clean with rules from the rules file instead of filters.
+// runCleanRules is clean with rules from the rules file instead of --action,
+// with the filters given overriding theirs.
 func runCleanRules(ctx context.Context, root *rootOptions, e *env, opts *cleanOptions) error {
 	switch {
-	case !opts.filters.IsEmpty() || opts.actionSet || opts.all:
-		return errors.New("rules can't be combined with filters, --action or --all")
+	case opts.actionSet || opts.all:
+		return errors.New("rules can't be combined with --action or --all")
 	case opts.concurrency < 1:
 		return errors.New("--concurrency must be at least 1")
 	}
@@ -206,7 +211,6 @@ func runCleanRules(ctx context.Context, root *rootOptions, e *env, opts *cleanOp
 	if err != nil {
 		return err
 	}
-
 	c, err := root.client(e)
 	if err != nil {
 		return err
@@ -216,7 +220,7 @@ func runCleanRules(ctx context.Context, root *rootOptions, e *env, opts *cleanOp
 		return err
 	}
 	p := progress{e.errOut, e.showProgress}
-	sels, err := selectEach(ctx, c, ruleFilters(rules), done, e.now(), false, p)
+	sels, err := selectEach(ctx, c, ruleFilters(rules, &opts.filters), done, e.now(), false, p)
 	if err != nil {
 		return err
 	}

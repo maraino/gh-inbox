@@ -31,7 +31,8 @@ updated first, or in the order --sort gives. Without filters, it lists them
 all.
 
 --rule lists the notifications that rules from the rules file would act on,
-and --rules those of every rule. See "gh inbox clean --help" for the rules.
+and --rules those of every rule. A filter given with them replaces the rule's,
+and the others are added to it. See "gh inbox clean --help" for the rules.
 ` + filterHelp,
 		Example: `  # How many notifications there are, by repository, type and reason
   gh inbox list --summary
@@ -46,7 +47,10 @@ and --rules those of every rule. See "gh inbox clean --help" for the rules.
   gh inbox list --type ci --older-than 7d --json
 
   # What the rule old-subscribed would clean
-  gh inbox list --rule old-subscribed`,
+  gh inbox list --rule old-subscribed
+
+  # Only what it would clean in one repository
+  gh inbox list --rule old-subscribed --repo acme/infra`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runList(cmd.Context(), root, e, opts)
@@ -56,7 +60,7 @@ and --rules those of every rule. See "gh inbox clean --help" for the rules.
 	flags := cmd.Flags()
 	addFilterFlags(flags, &opts.filters)
 	opts.sort.add(flags)
-	opts.rules.add(flags, "List what the rule `name` from the rules file acts on, instead of filters",
+	opts.rules.add(flags, "List what the rule `name` from the rules file acts on",
 		"List what every rule in the rules file acts on")
 	flags.IntVar(&opts.limit, "limit", 0, "Show at most `n` notifications (default: all)")
 	flags.BoolVar(&opts.json, "json", false, "Write the notifications as JSON")
@@ -77,16 +81,9 @@ func runList(ctx context.Context, root *rootOptions, e *env, opts *listOptions) 
 	if err := opts.rules.check(); err != nil {
 		return err
 	}
-	filters := []*filter.Options{&opts.filters}
-	if opts.rules.given() {
-		if !opts.filters.IsEmpty() {
-			return errors.New("rules can't be combined with filters")
-		}
-		rules, err := opts.rules.load(root.rulesFile)
-		if err != nil {
-			return err
-		}
-		filters = ruleFilters(rules)
+	filters, err := opts.rules.filters(root.rulesFile, &opts.filters)
+	if err != nil {
+		return err
 	}
 
 	c, err := root.client(e)
